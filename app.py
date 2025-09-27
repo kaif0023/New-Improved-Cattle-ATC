@@ -6,9 +6,7 @@ from PIL import Image
 import pandas as pd
 
 # Define the breeds based on Indian bovine classification
-BREEDS = [
-'Ayrshire cattle', 'Brown Swiss cattle', 'Holstein Friesian cattle', 'Jaffrabadi', 'Jersey cattle', 'Murrah', 'Red Dane cattle', 'kankarej', 'sahiwal', 'sahiwal cross', 'sibbi'
-]
+BREEDS = ["Ayrshire cattle", "Brown Swiss cattle", "Holstein Friesian cattle", "Jaffrabadi", "Jersey cattle", "Murrah", "Red Dane cattle", "kankarej", "sahiwal", "sahiwal cross","sibbi"]
 
 # Breed information dictionary
 BREED_INFO = {
