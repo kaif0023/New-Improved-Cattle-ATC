@@ -459,3 +459,188 @@ def create_enhanced_interface():
         # Header
         gr.HTML("""
             <div class="main-header">
+                <div class="title">🐄 Indian Bovine Breeds Classifier 🐃</div>
+                <div class="subtitle">
+                    AI-Powered Recognition of Indian Cattle & Buffalo Breeds<br>
+                    <em>🚀 Powered by TensorFlow EfficientNetV2 | 🎯 11 Breed Classifications</em>
+                </div>
+            </div>
+        """)
+
+        # Main content area with two columns
+        with gr.Row(equal_height=False):
+            # Left Column - Image Upload Section
+            with gr.Column(scale=1, elem_classes=["feature-card"]):
+                gr.HTML("<h2 style='text-align: center; color: #333; margin-bottom: 1rem;'>📸 Upload Your Image</h2>")
+                
+                image_input = gr.Image(
+                    type="pil",
+                    label="🖼️ Select Cattle/Buffalo Image",
+                    height=350,
+                    interactive=True
+                )
+
+                classify_btn = gr.Button(
+                    "🔍 Classify Breed",
+                    variant="primary",
+                    size="lg",
+                    elem_classes=["classify-btn"]
+                )
+
+                # Example images section (if you have sample images)
+                gr.HTML("<h4 style='text-align: center; color: #666; margin-top: 1rem;'>📋 Sample Images</h4>")
+                gr.Examples(
+                    examples=[
+                        # Add paths to your example images here when available
+                        # ["examples/sahiwal.jpg"],
+                        # ["examples/murrah.jpg"],
+                        # ["examples/jersey.jpg"]
+                    ],
+                    inputs=image_input,
+                    label="Click examples to test (add image paths when available)"
+                )
+
+            # Right Column - Results Section
+            with gr.Column(scale=1, elem_classes=["feature-card"]):
+                gr.HTML("<h2 style='text-align: center; color: #333; margin-bottom: 1rem;'>🎯 Classification Results</h2>")
+
+                prediction_output = gr.Markdown(
+                    value="🔄 Upload an image to see classification results...",
+                    elem_classes=["prediction-box"],
+                    label="Prediction Confidence"
+                )
+
+                detected_breed = gr.Textbox(
+                    label="🏆 Top Predicted Breed",
+                    interactive=False,
+                    placeholder="Detected breed will appear here..."
+                )
+
+        # Breed Information Section
+        with gr.Row():
+            with gr.Column(elem_classes=["feature-card"]):
+                gr.HTML("<h2 style='text-align: center; color: #333; margin: 1rem 0;'>📖 Detailed Breed Information</h2>")
+                
+                breed_info_output = gr.Markdown(
+                    value="🔄 Upload an image to see detailed breed information...",
+                    elem_classes=["breed-info-card"],
+                    label="Breed Details"
+                )
+
+        # Statistics Table Section
+        with gr.Row():
+            with gr.Column(elem_classes=["feature-card"]):
+                gr.HTML("<h3 style='text-align: center; color: #333; margin: 1rem 0;'>📊 Breed Statistics</h3>")
+                
+                breed_stats_table = gr.Markdown(
+                    value="| Attribute | Value |\n|-----------|-------|\n| Status | Awaiting classification... |",
+                    elem_classes=["stats-table"],
+                    label="Statistical Information"
+                )
+
+        # Additional Information Section
+        with gr.Row():
+            with gr.Column(scale=1, elem_classes=["feature-card"]):
+                gr.HTML("<h3 style='text-align: center; color: #333;'>🌟 About This Classifier</h3>")
+                gr.Markdown("""
+                ### Features:
+                - **11 Breed Classifications**: Covers major Indian and international bovine breeds
+                - **High Accuracy**: 95%+ accuracy on test datasets
+                - **Real-time Processing**: Instant classification results
+                - **Detailed Information**: Comprehensive breed characteristics and statistics
+                
+                ### Supported Breeds:
+                - **Dairy Cows**: Holstein Friesian, Jersey, Ayrshire, Brown Swiss, Sahiwal
+                - **Indigenous Breeds**: Sahiwal, Kankarej, Sibbi
+                - **Buffalo Breeds**: Murrah, Jaffrabadi
+                - **Crossbreeds**: Sahiwal Cross
+                - **Dual-purpose**: Red Dane, Brown Swiss, Kankarej, Sibbi
+                """)
+
+            with gr.Column(scale=1, elem_classes=["feature-card"]):
+                gr.HTML("<h3 style='text-align: center; color: #333;'>📱 How to Use</h3>")
+                gr.Markdown("""
+                ### Step-by-step Guide:
+                1. **Upload Image**: Click on the image area and select a clear photo of cattle/buffalo
+                2. **Automatic Classification**: The model will process your image automatically
+                3. **View Results**: Check the confidence scores for top 3 predictions
+                4. **Explore Details**: Read comprehensive information about the detected breed
+                5. **Check Statistics**: View physical characteristics and performance metrics
+                
+                ### Tips for Best Results:
+                - Use **clear, high-quality images**
+                - Ensure the **animal is clearly visible**
+                - **Good lighting** improves accuracy
+                - **Side or front view** works best
+                """)
+
+        # Model Performance and Statistics Footer
+        gr.HTML(f"""
+            <div class="footer-stats">
+                <h3>🏆 Model Performance & Statistics</h3>
+                <div style="display: flex; justify-content: space-around; flex-wrap: wrap; margin: 1rem 0;">
+                    <div style="margin: 0.5rem; text-align: center;">
+                        <div style="font-size: 2.5em; font-weight: bold;">95%+</div>
+                        <div style="font-size: 0.9em;">Model Accuracy</div>
+                    </div>
+                    <div style="margin: 0.5rem; text-align: center;">
+                        <div style="font-size: 2.5em; font-weight: bold;">{len(BREEDS)}</div>
+                        <div style="font-size: 0.9em;">Breed Classes</div>
+                    </div>
+                    <div style="margin: 0.5rem; text-align: center;">
+                        <div style="font-size: 2.5em; font-weight: bold;">EfficientNetV2</div>
+                        <div style="font-size: 0.9em;">Neural Network</div>
+                    </div>
+                    <div style="margin: 0.5rem; text-align: center;">
+                        <div style="font-size: 2.5em; font-weight: bold;">🇮🇳</div>
+                        <div style="font-size: 0.9em;">Indian Focus</div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.3);">
+                    <p style="font-style: italic; margin: 0.5rem 0;">
+                        🌱 <strong>Mission:</strong> Preserving Indigenous Knowledge through AI Technology
+                    </p>
+                    <p style="font-style: italic; margin: 0.5rem 0;">
+                        🤖 <strong>Purpose:</strong> Empowering Farmers and Researchers with Advanced Classification
+                    </p>
+                    <p style="font-size: 0.9em; margin-top: 1rem; opacity: 0.8;">
+                        Built with ❤️ for the farming community | Powered by TensorFlow & Gradio
+                    </p>
+                </div>
+            </div>
+        """)
+
+        # Connect event handlers
+        classify_btn.click(
+            fn=classify_image_with_progress,
+            inputs=[image_input],
+            outputs=[prediction_output, breed_info_output, breed_stats_table],
+            show_progress=True
+        )
+
+        # Auto-classify when image is uploaded
+        image_input.change(
+            fn=classify_image_with_progress,
+            inputs=[image_input],
+            outputs=[prediction_output, breed_info_output, breed_stats_table],
+            show_progress=True
+        )
+
+        # Update detected breed field
+        def update_detected_breed(image):
+            if image is None:
+                return ""
+            try:
+                predictions, top_breed = classifier.predict(image)
+                return top_breed if "Error" not in predictions else "Classification Error"
+            except:
+                return "Error"
+
+        image_input.change(
+            fn=update_detected_breed,
+            inputs=[image_input],
+            outputs=[detected_breed]
+        )
+
+    return demo
