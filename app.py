@@ -139,7 +139,7 @@ BREED_INFO = {
 }
 
 class IndianBovineClassifier:
-    def __init__(self, model_path=None):
+    def __init__(self, model_path=indian_bovine_breeds.pkl):
         """Initialize the classifier with a pre-trained model"""
         if model_path:
             try:
