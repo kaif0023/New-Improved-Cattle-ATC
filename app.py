@@ -10,25 +10,18 @@ from PIL import Image
 import pickle, joblib, json, os, warnings
 warnings.filterwarnings("ignore")
 
-# Optional: timm for many backbones (EfficientNetV2, etc.)
 try:
     import timm
     HAS_TIMM = True
 except Exception:
     HAS_TIMM = False
 
-# ---------------------------
-# Default classes (fallback)
-# ---------------------------
 DEFAULT_CLASSES = [
     "Ayrshire cattle","Brown Swiss cattle","Holstein Friesian cattle",
     "Jaffrabadi","Jersey cattle","Murrah","Red Dane cattle",
     "kankarej","sahiwal","sahiwal cross","sibbi"
 ]
 
-# ---------------------------
-# Breed information
-# ---------------------------
 BREED_INFO = {
     "Ayrshire cattle":{"type":"Dairy Cow","origin":"Scotland",
         "characteristics":"Strong, adaptable, excellent udder conformation and superior grazing ability",
@@ -90,20 +83,15 @@ BREED_INFO = {
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD  = [0.229, 0.224, 0.225]
 
-# ---------------------------
-# Helpers
-# ---------------------------
 def strip_module_prefix(state_dict):
     new_sd = {}
     for k, v in state_dict.items():
         new_sd[k[7:]] = v if k.startswith("module.") else v
         if not k.startswith("module."):
             new_sd[k] = v
-    # The above duplicated lines ensure both cases preserved correctly
-    # Now clean duplicates by preference without 'module.'
     clean = {}
     for k, v in new_sd.items():
-        if k.startswith("module."):  # skip leftover prefixed
+        if k.startswith("module."):
             continue
         clean[k] = v
     return clean
@@ -120,9 +108,6 @@ def file_to_path(file_obj):
 def make_head(in_dim, num_classes):
     return nn.Sequential(nn.Dropout(0.2), nn.Linear(in_dim, num_classes))
 
-# ---------------------------
-# Classifier
-# ---------------------------
 class IndianBovineClassifier:
     def __init__(self):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -137,13 +122,11 @@ class IndianBovineClassifier:
         ])
         self._try_autoload()
 
-    # Architecture factory
     def _build_arch(self, arch: str, num_classes: int):
         a = (arch or "").strip()
         if a and HAS_TIMM:
             try:
                 m = timm.create_model(a, pretrained=False, num_classes=num_classes)
-                # set transforms from default_cfg if available
                 cfg = getattr(m, "default_cfg", None)
                 if cfg:
                     size = cfg.get("input_size", (3,224,224))[-1]
@@ -166,7 +149,6 @@ class IndianBovineClassifier:
             in_dim = m.classifier[1].in_features
             m.classifier = make_head(in_dim, num_classes)
             return m
-        # fallback simple CNN
         return self._simple_cnn(num_classes)
 
     def _simple_cnn(self, nc: int):
@@ -204,11 +186,9 @@ class IndianBovineClassifier:
                     return
                 except Exception as e:
                     print(f"Autoload failed for {path}: {e}")
-        # demo mode
         self.model = self._simple_cnn(self.num_classes).to(self.device).eval()
         self.model_type = "demo"
 
-    # Parse classes from metadata
     def _maybe_set_classes_from_meta(self, meta: dict):
         keys = ["classes","class_names","labels","breeds"]
         for k in keys:
@@ -230,12 +210,11 @@ class IndianBovineClassifier:
             nc = ckpt.get("num_classes", self.num_classes)
             state = ckpt.get("model_state_dict", ckpt.get("state_dict"))
             if state is None and all(isinstance(k, str) for k in ckpt.keys()):
-                state = ckpt  # raw state dict
+                state = ckpt
             if state is None:
                 raise ValueError("No state_dict in checkpoint.")
             state = strip_module_prefix(state)
             model = self._build_arch(arch or "efficientnet_b0", nc)
-            # ensure head matches
             if hasattr(model, "classifier") and isinstance(model.classifier, nn.Sequential):
                 last = model.classifier[-1]
                 if isinstance(last, nn.Linear) and last.out_features != nc:
@@ -281,7 +260,6 @@ class IndianBovineClassifier:
             self._load_generic_object(obj); return
         raise ValueError(f"Unknown model kind: {kind}")
 
-    # public API for UI
     def load_user_model(self, file_obj):
         path = file_to_path(file_obj)
         self._load_from_path(path, kind="auto")
@@ -297,7 +275,6 @@ class IndianBovineClassifier:
         self.num_classes = len(names)
         return f"✅ Loaded {len(names)} class names from {os.path.basename(path)}"
 
-    # inference
     def preprocess_img(self, image: Image.Image):
         if image.mode != "RGB":
             image = image.convert("RGB")
@@ -329,52 +306,53 @@ class IndianBovineClassifier:
         results = {f"Top {i+1}: {self.class_names[idx]}": float(probs[idx]) for i, idx in enumerate(top_idx)}
         return results, self.class_names[top_idx[0]]
 
-# ---------------------------
-# Gradio callbacks
-# ---------------------------
 classifier = IndianBovineClassifier()
 
 def classify_image(image: Image.Image):
     if image is None:
-        return ("Please upload an image of cattle or buffalo",
-                "Upload an image to see detailed breed information",
-                "| Attribute | Value |\n|-----------|-------|\n| Status | Awaiting image upload |")
+        return (
+            "Please upload an image of cattle or buffalo",
+            "Upload an image to see detailed breed information",
+            "| Attribute | Value |\n|-----------|-------|\n| Status | Awaiting image upload |",
+        )
     preds, top_breed = classifier.predict(image)
     if "Error" in preds:
         msg = preds["Error"]
-        return (f"❌ {msg}",
-                "Error occurred during classification",
-                f"| Attribute | Value |\n|-----------|-------|\n| Status | Error: {msg} |")
-    indicator = "🎲 DEMO - " if classifier.model_type=="demo" else f"🔥 {classifier.model_type} - "
-    md = f"{indicator}**Classification Results:**\n\n"
-    for k,v in preds.items():
-        md += f"• **{k}**: {v:.2%}\n"
-    if classifier.model_type=="demo":
-        md += "\n⚠️ Demo mode: Upload a .pth/.pkl/.joblib model for real predictions."
+        return (
+            f"❌ {msg}",
+            "Error occurred during classification",
+            f"| Attribute | Value |\n|-----------|-------|\n| Status | Error: {msg} |",
+        )
+    indicator = "🎲 DEMO - " if classifier.model_type == "demo" else f"🔥 {classifier.model_type} - "
+    md = f"{indicator}Classification Results:\n\n"
+    for k, v in preds.items():
+        md += f"- {k}: {v:.2%}\n"
+    if classifier.model_type == "demo":
+        md += "\nDemo mode: Upload a .pth/.pkl/.joblib model for real predictions."
     if top_breed in BREED_INFO:
         info = BREED_INFO[top_breed]
         desc = f"""
 ## 🐄 {top_breed}
 
-🏷️ **Type:** {info['type']}  
-🌍 **Origin:** {info['origin']}  
-📊 **Characteristics:** {info['characteristics']}  
-🥛 **Milk Yield:** {info['milk_yield']}  
-⭐ **Special Features:** {info['special_features']}  
-⚖️ **Weight:** {info['weight']}  
-📏 **Height:** {info['height']}  
-😊 **Temperament:** {info['temperament']}
+Type: {info['type']}  
+Origin: {info['origin']}  
+Characteristics: {info['characteristics']}  
+Milk Yield: {info['milk_yield']}  
+Special Features: {info['special_features']}  
+Weight: {info['weight']}  
+Height: {info['height']}  
+Temperament: {info['temperament']}
 """
         table = f"""| Attribute | Value |
 |-----------|-------|
-| **Type** | {info['type']} |
-| **Origin** | {info['origin']} |
-| **Weight** | {info['weight']} |
-| **Height** | {info['height']} |
-| **Milk Yield** | {info['milk_yield']} |
-| **Temperament** | {info['temperament']} |"""
+| Type | {info['type']} |
+| Origin | {info['origin']} |
+| Weight | {info['weight']} |
+| Height | {info['height']} |
+| Milk Yield | {info['milk_yield']} |
+| Temperament | {info['temperament']} |"""
     else:
-        desc = "ℹ️ Detailed information not available for this breed."
+        desc = "Detailed information not available for this breed."
         table = "| Attribute | Value |\n|-----------|-------|\n| Status | Information not available |"
     return md, desc, table
 
@@ -394,62 +372,55 @@ def upload_classes(file_obj):
     except Exception as e:
         return f"❌ Failed to load classes.json: {e}"
 
-# ---------------------------
-# Styling
-# ---------------------------
+# Minimal, responsive CSS (optional)
 CUSTOM_CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-.gradio-container { font-family: 'Inter', sans-serif !important; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); min-height: 100vh; }
-.main-header { text-align:center; background:linear-gradient(45deg,#FF6B6B,#4ECDC4,#45B7D1,#96CEB4);
-  background-size:400% 400%; animation:grad 8s ease infinite; color:white; padding:1.2rem; border-radius:14px; margin-bottom:1rem; box-shadow:0 8px 24px rgba(0,0,0,.25); }
-@keyframes grad { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
-.card { background:rgba(255,255,255,.96); backdrop-filter:blur(10px); border-radius:14px; padding:1rem; box-shadow:0 8px 24px rgba(0,0,0,.12); color:#1b1f23 !important; }
-#pred_md, #pred_md * { color:#1b1f23 !important; }
-#info_md, #info_md * { color:#1b1f23 !important; }
-#stats_md, #stats_md * { color:#1b1f23 !important; }
-.footer { background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; text-align:center; padding:1rem; border-radius:14px; }
+.gradio-container { min-height: 100vh; }
+.header { text-align:center; padding: 1rem; }
+.header .title { font-size: 2em; font-weight: 700; }
+.footer { text-align:center; opacity:.75; padding:.75rem; }
+@media (max-width: 768px) {
+  .title { font-size: 1.5em !important; }
+}
 """
 
-# ---------------------------
-# Interface
-# ---------------------------
 def create_interface():
-    with gr.Blocks(css=CUSTOM_CSS, theme=gr.themes.Soft(), title="🐄 Indian Bovine Classifier") as app:
+    with gr.Blocks(css=CUSTOM_CSS, theme=gr.themes.Soft(), fill_width=True, title="🐄 Indian Bovine Classifier") as app:
         gr.HTML(f"""
-            <div class="main-header">
-                <div style="font-size:2.2em;font-weight:700;">🐄 Indian Bovine Breeds Classifier 🐃</div>
-                <div style="opacity:.95;">PyTorch runtime • {len(DEFAULT_CLASSES)} default classes • Device: {classifier.device}</div>
+            <div class="header">
+                <div class="title">🐄 Indian Bovine Breeds Classifier 🐃</div>
+                <div>PyTorch runtime • {len(DEFAULT_CLASSES)} default classes • Device: {classifier.device}</div>
             </div>
         """)
-        with gr.Row():
-            with gr.Column(scale=1, elem_classes=["card"]):
-                gr.Markdown("### 📦 Model loader")
-                model_file = gr.File(label="Upload .pth / .pkl / .joblib", file_types=[".pth",".pkl",".joblib"], file_count="single")
-                load_btn = gr.Button("Load model")
-                load_status = gr.Markdown("Model status: DEMO (no trained weights loaded)", elem_id="info_md")
-                load_btn.click(upload_and_load_model, inputs=[model_file], outputs=[load_status])
 
-                gr.Markdown("### 🧾 Classes mapping (optional)")
-                classes_file = gr.File(label="Upload classes.json (list of class names in index order)", file_types=[".json"])
-                load_classes_btn = gr.Button("Load classes.json")
-                classes_status = gr.Markdown("No external classes.json loaded.", elem_id="info_md")
-                load_classes_btn.click(upload_classes, inputs=[classes_file], outputs=[classes_status])
+        # Collapsible sidebar for loaders
+        with gr.Sidebar():
+            gr.Markdown("### Model loader")
+            model_file = gr.File(label="Upload .pth / .pkl / .joblib", file_types=[".pth",".pkl",".joblib"], file_count="single")
+            load_btn = gr.Button("Load model", variant="primary")
+            load_status = gr.Markdown("Model status: DEMO (no trained weights loaded)")
+            load_btn.click(upload_and_load_model, inputs=[model_file], outputs=[load_status])
 
-            with gr.Column(scale=2, elem_classes=["card"]):
-                gr.Markdown("### 📸 Upload image")
-                image_input = gr.Image(type="pil", label="Cattle/Buffalo image", height=320)
-                classify_btn = gr.Button("🔍 Classify")
+            gr.Markdown("### Classes mapping")
+            classes_file = gr.File(label="Upload classes.json", file_types=[".json"], file_count="single")
+            load_classes_btn = gr.Button("Load classes.json")
+            classes_status = gr.Markdown("No external classes.json loaded.")
+            load_classes_btn.click(upload_classes, inputs=[classes_file], outputs=[classes_status])
 
-        with gr.Row():
-            with gr.Column(elem_classes=["card"]):
-                prediction_output = gr.Markdown(value="🔄 Upload an image to see classification.", elem_id="pred_md")
-            with gr.Column(elem_classes=["card"]):
-                breed_info_output = gr.Markdown(value="ℹ️ Breed info will appear here.", elem_id="info_md")
-        with gr.Row():
-            with gr.Column(elem_classes=["card"]):
-                breed_stats_table = gr.Markdown(value="| Attribute | Value |\n|-----------|-------|\n| Status | Awaiting classification... |", elem_id="stats_md")
+        # Main responsive canvas
+        with gr.Row(equal_height=True):
+            with gr.Column(scale=1, min_width=320, variant="panel"):
+                gr.Markdown("### Upload image")
+                image_input = gr.Image(type="pil", label="Cattle/Buffalo image")
+                classify_btn = gr.Button("🔍 Classify", variant="secondary")
+            with gr.Column(scale=2, min_width=360, variant="panel"):
+                with gr.Tab("Results"):
+                    prediction_output = gr.Markdown(value="🔄 Upload an image to see classification.")
+                with gr.Tab("Breed info"):
+                    breed_info_output = gr.Markdown(value="ℹ️ Breed info will appear here.")
+                with gr.Tab("Stats"):
+                    breed_stats_table = gr.Markdown(value="| Attribute | Value |\n|-----------|-------|\n| Status | Awaiting classification... |")
 
-        gr.HTML(f"""<div class="footer">Model type: {classifier.model_type} • PyTorch {torch.__version__}</div>""")
+        gr.Markdown(f"""<div class="footer">Model type: {classifier.model_type} • PyTorch {torch.__version__}</div>""")
 
         classify_btn.click(classify_image, inputs=[image_input], outputs=[prediction_output, breed_info_output, breed_stats_table])
         image_input.change(classify_image, inputs=[image_input], outputs=[prediction_output, breed_info_output, breed_stats_table])
